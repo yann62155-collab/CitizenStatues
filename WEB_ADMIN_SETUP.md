@@ -22,6 +22,7 @@ accessKey=clé générée automatiquement
 ## Fonctionnalités
 
 - Créer une statue à l’apparition principale du monde.
+- Créer une statue **sur un joueur connecté** : bouton « Statue sur un joueur », choix du joueur dans la liste (tête, monde et coordonnées affichés). La statue apparaît à sa position exacte, dans son monde (Nether et End compris), tournée dans la direction où il regarde, et le joueur reçoit un message en jeu.
 - Renommer, activer, désactiver, déplacer et supprimer une statue.
 - Créer et renommer des dossiers.
 - Placer chaque statue dans un seul dossier ou la laisser indépendante.
