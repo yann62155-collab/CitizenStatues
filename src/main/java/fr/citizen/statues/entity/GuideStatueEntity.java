@@ -105,6 +105,10 @@ public class GuideStatueEntity extends Mob {
                     "Ce guide n'est pas disponible pour le moment.").withStyle(ChatFormatting.RED));
             return InteractionResult.CONSUME;
         }
+        if (!fr.citizen.statues.item.TeleportPowder.hasEnough(serverPlayer)) {
+            serverPlayer.sendSystemMessage(fr.citizen.statues.item.TeleportPowder.missingMessage());
+            return InteractionResult.CONSUME;
+        }
         var destinations = PlayerDestinationsPayload.encode(profile);
         PacketDistributor.sendToPlayer(serverPlayer,
                 new PlayerDestinationsPayload(profileId, profile.name(), destinations));

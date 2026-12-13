@@ -35,3 +35,12 @@ The distributable JAR is generated in `build/libs/`.
 ## Compatibility
 
 Target: Minecraft 1.21.1 / NeoForge 21.1.215.
+
+## Poudre de téléportation
+
+Pour voyager avec une statue guide, le joueur doit avoir de la **poudre de téléportation** (`citizenstatues:poudre_teleportation`) dans son inventaire. Sans poudre, le guide ne s'ouvre pas et ne téléporte pas.
+
+- Recette (établi, sans forme) : 1 perle de l'Ender + 1 poudre de glowstone + 1 éclat d'améthyste + 1 poudre de blaze → 4 poudres.
+- Fabrication réservée aux potionnistes par Citizen Métiers (règle « Poudre de téléportation », ajoutée automatiquement à la configuration).
+- Une pincée est consommée à chaque voyage réussi, rien n'est retiré si la téléportation échoue. Les joueurs en créatif ne sont pas concernés.
+- Réglages dans `config/citizenstatues-poudre.properties` : `obligatoire=true|false`, `quantite=1` (pincées par voyage, `0` = il suffit d'en avoir sur soi).

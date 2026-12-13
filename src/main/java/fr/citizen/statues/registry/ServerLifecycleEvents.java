@@ -17,6 +17,7 @@ public final class ServerLifecycleEvents {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
+        fr.citizen.statues.item.TeleportPowder.reload();
         if (!event.getServer().isDedicatedServer()) return;
         try {
             var file = event.getServer().getWorldPath(LevelResource.ROOT)

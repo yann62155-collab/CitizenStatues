@@ -57,7 +57,9 @@ public final class VoiceIntentHandler {
         }
         var outcome = TeleportRequestService.request(player, player.getServer(), profile.id(), destination.id(),
                 System.currentTimeMillis());
-        if (outcome == TeleportRequestService.Result.COOLDOWN) {
+        if (outcome == TeleportRequestService.Result.NO_POWDER) {
+            reply(player, Action.UNAVAILABLE, fr.citizen.statues.item.TeleportPowder.missingMessage().getString());
+        } else if (outcome == TeleportRequestService.Result.COOLDOWN) {
             reply(player, Action.RETRY, "J'ai compris « " + destination.name()
                     + " ». Attends quelques secondes avant de repartir, puis redis-le.");
         } else if (outcome == TeleportRequestService.Result.TELEPORTED) {

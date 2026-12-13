@@ -45,6 +45,10 @@ public final class StatueProximityEvents {
                     nowNearby.add(player.getUUID());
                     Set<UUID> previous = NEARBY.computeIfAbsent(statue.getUUID(), ignored -> new HashSet<>());
                     if (previous.add(player.getUUID())) {
+                        if (!fr.citizen.statues.item.TeleportPowder.hasEnough(player)) {
+                            player.displayClientMessage(fr.citizen.statues.item.TeleportPowder.missingMessage(), true);
+                            continue;
+                        }
                         var destinations = PlayerDestinationsPayload.encode(profile);
                         PacketDistributor.sendToPlayer(player,
                                 new PlayerDestinationsPayload(profile.id(), profile.name(), destinations));
