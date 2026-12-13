@@ -1,0 +1,8 @@
+{
+  "item.citizenstatues.guide_statue": "Guide Statue",
+  "item.citizenstatues.poudre_teleportation": "Teleportation Powder",
+  "entity.citizenstatues.guide_statue": "Guide Statue",
+  "tooltip.citizenstatues.poudre_teleportation.vendeur": "Prepared by the kingdom's potion makers",
+  "tooltip.citizenstatues.poudre_teleportation.usage": "Required to travel with a guide statue",
+  "tooltip.citizenstatues.poudre_teleportation.consommation": "One pinch is used for each journey"
+}

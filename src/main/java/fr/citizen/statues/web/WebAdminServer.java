@@ -245,9 +245,23 @@ public final class WebAdminServer {
             sendJson(exchange, 200, stateJson());
             return;
         }
+        if (path.equals("/api/players") && "GET".equals(method)) {
+            sendJson(exchange, 200, onlinePlayersJson());
+            return;
+        }
         if (path.equals("/api/statues") && "POST".equals(method)) {
             JsonObject body = readJson(exchange);
             String name = required(body, "name", 128);
+            if (body.has("player")) {
+                String player = required(body, "player", 64);
+                try {
+                    sendJson(exchange, 201, createStatueOnPlayer(name, player));
+                } catch (java.util.concurrent.ExecutionException failed) {
+                    Throwable cause = failed.getCause() == null ? failed : failed.getCause();
+                    sendJson(exchange, 400, error(cause.getMessage()));
+                }
+                return;
+            }
             boolean hasCoordinates = body.has("x") || body.has("y") || body.has("z");
             if (hasCoordinates && !(body.has("x") && body.has("y") && body.has("z"))) {
                 throw new IllegalArgumentException("Renseigne les trois coordonnées X, Y et Z.");
@@ -416,6 +430,81 @@ public final class WebAdminServer {
                 result.addProperty("id", profile.id());
                 result.addProperty("message", String.format(Locale.ROOT,
                         "Statue créée en jeu aux coordonnées X=%.3f, Y=%.3f, Z=%.3f.", x, y, z));
+                future.complete(result);
+            } catch (Exception exception) {
+                future.completeExceptionally(exception);
+            }
+        };
+        if (minecraftServer.isSameThread()) operation.run(); else minecraftServer.execute(operation);
+        return future.get(10, TimeUnit.SECONDS);
+    }
+
+    /** Online players with their position, read on the server thread. */
+    private static JsonObject onlinePlayersJson() throws Exception {
+        if (minecraftServer == null) throw new IllegalStateException("Serveur Minecraft indisponible.");
+        CompletableFuture<JsonObject> future = new CompletableFuture<>();
+        Runnable operation = () -> {
+            try {
+                JsonArray players = new JsonArray();
+                minecraftServer.getPlayerList().getPlayers().stream()
+                        .sorted(java.util.Comparator.comparing(p -> p.getGameProfile().getName(),
+                                String.CASE_INSENSITIVE_ORDER))
+                        .forEach(player -> {
+                            JsonObject item = new JsonObject();
+                            item.addProperty("name", player.getGameProfile().getName());
+                            item.addProperty("uuid", player.getUUID().toString());
+                            item.addProperty("dimension", player.serverLevel().dimension().location().toString());
+                            item.addProperty("x", player.getX());
+                            item.addProperty("y", player.getY());
+                            item.addProperty("z", player.getZ());
+                            players.add(item);
+                        });
+                JsonObject result = new JsonObject();
+                result.add("players", players);
+                future.complete(result);
+            } catch (Exception exception) {
+                future.completeExceptionally(exception);
+            }
+        };
+        if (minecraftServer.isSameThread()) operation.run(); else minecraftServer.execute(operation);
+        return future.get(10, TimeUnit.SECONDS);
+    }
+
+    /** Creates a statue exactly where an online player stands, in the player's world, facing like the player. */
+    private static JsonObject createStatueOnPlayer(String name, String playerName) throws Exception {
+        if (minecraftServer == null) throw new IllegalStateException("Serveur Minecraft indisponible.");
+        CompletableFuture<JsonObject> future = new CompletableFuture<>();
+        Runnable operation = () -> {
+            try {
+                var player = minecraftServer.getPlayerList().getPlayerByName(playerName);
+                if (player == null) {
+                    throw new IllegalArgumentException("Le joueur « " + playerName + " » n'est pas connecté.");
+                }
+                ServerLevel level = player.serverLevel();
+                double x = player.getX(), y = player.getY(), z = player.getZ();
+                float yaw = player.getYRot();
+
+                GuideStatueEntity entity = ModEntities.GUIDE_STATUE.get().create(level);
+                if (entity == null) throw new IllegalStateException("Impossible d'initialiser la statue.");
+                var profile = StatueDataService.get().registry().create(name, "general");
+                entity.setProfileId(profile.id());
+                entity.moveTo(x, y, z, yaw, 0.0F);
+                entity.setYHeadRot(yaw);
+                entity.setYBodyRot(yaw);
+                if (!level.addFreshEntity(entity)) {
+                    StatueDataService.get().registry().remove(profile.id());
+                    throw new IllegalStateException("Le serveur a refusé la création de la statue à la position de "
+                            + player.getGameProfile().getName() + ". Une protection bloque peut-être les entités à cet endroit.");
+                }
+                StatueDataService.get().save();
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "§6Une statue « " + name + " » a été créée à ta position depuis le panneau web."));
+                JsonObject result = new JsonObject();
+                result.addProperty("ok", true);
+                result.addProperty("id", profile.id());
+                result.addProperty("message", String.format(Locale.ROOT,
+                        "Statue créée sur %s (%s) : X=%.1f, Y=%.1f, Z=%.1f.",
+                        player.getGameProfile().getName(), level.dimension().location(), x, y, z));
                 future.complete(result);
             } catch (Exception exception) {
                 future.completeExceptionally(exception);
