@@ -327,6 +327,27 @@ public final class WebAdminServer {
                 sendJson(exchange, 201, ok());
                 return;
             }
+            if (parts.length == 6 && "destinations".equals(parts[4]) && "PATCH".equals(method)) {
+                String destinationId = decode(parts[5]);
+                Destination current = registry.groupDestinations(groupId).get(destinationId);
+                if (current == null) {
+                    sendJson(exchange, 404, error("Destination introuvable dans ce dossier."));
+                    return;
+                }
+                JsonObject body = readJson(exchange);
+                String name = body.has("name") ? required(body, "name", 128) : current.name();
+                String description = body.has("description") ? optional(body, "description", "", 256) : current.description();
+                String dimension = body.has("dimension") ? required(body, "dimension", 128) : current.dimension();
+                double x = body.has("x") ? number(body, "x", current.x()) : current.x();
+                double y = body.has("y") ? number(body, "y", current.y()) : current.y();
+                double z = body.has("z") ? number(body, "z", current.z()) : current.z();
+                Destination updated = new Destination(current.id(), name, description, dimension,
+                        x, y, z, current.yaw(), current.pitch(), current.icon(), current.enabled());
+                registry.putGroupDestination(groupId, updated);
+                StatueDataService.get().save();
+                sendJson(exchange, 200, ok());
+                return;
+            }
             if (parts.length == 6 && "destinations".equals(parts[4]) && "DELETE".equals(method)) {
                 String destinationId = decode(parts[5]);
                 if (!registry.removeGroupDestination(groupId, destinationId)) {
