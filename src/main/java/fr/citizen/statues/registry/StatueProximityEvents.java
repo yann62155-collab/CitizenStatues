@@ -121,6 +121,10 @@ public final class StatueProximityEvents {
                     if (player.isSpectator() || !player.isAlive()) continue;
                     if (!engaged.add(player.getUUID())) continue; // déjà détecté, il doit s'éloigner d'abord
                     if (ARRIVALS.containsKey(player.getUUID())) continue; // vient d'arriver : pas de déclenchement
+                    if (!fr.citizen.statues.item.TeleportPowder.hasEnough(player)) {
+                        player.displayClientMessage(fr.citizen.statues.item.TeleportPowder.missingMessage(), true);
+                        continue;
+                    }
                     PacketDistributor.sendToPlayer(player, new PlayerDestinationsPayload(
                             profile.id(), profile.name(), PlayerDestinationsPayload.encode(profile)));
                 }

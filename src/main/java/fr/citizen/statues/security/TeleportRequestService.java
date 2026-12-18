@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Validates a player's requested destination against the profile bound to the clicked statue. */
 public final class TeleportRequestService {
-    public enum Result { TELEPORTED, UNKNOWN_STATUE, DISABLED_STATUE, UNKNOWN_DESTINATION, COOLDOWN, DENIED }
+    public enum Result { TELEPORTED, UNKNOWN_STATUE, DISABLED_STATUE, UNKNOWN_DESTINATION, COOLDOWN, NO_POWDER, DENIED }
 
     private static final PlayerRateLimiter LIMITER = new PlayerRateLimiter(1_500);
     private TeleportRequestService() {}
@@ -36,8 +36,10 @@ public final class TeleportRequestService {
         if (!profile.enabled()) return Result.DISABLED_STATUE;
         Destination destination = profile.destinations().get(destinationId);
         if (destination == null || !destination.enabled()) return Result.UNKNOWN_DESTINATION;
+        if (!fr.citizen.statues.item.TeleportPowder.hasEnough(player)) return Result.NO_POWDER;
         TeleportService.Status status = TeleportService.teleport(player, server, destination);
         if (status != TeleportService.Status.SUCCESS) return Result.DENIED;
+        fr.citizen.statues.item.TeleportPowder.consume(player);
         // à l'arrivée, le joueur doit s'écarter avant qu'une statue puisse le détecter de nouveau
         fr.citizen.statues.registry.StatueProximityEvents.markArrival(player);
         return Result.TELEPORTED;

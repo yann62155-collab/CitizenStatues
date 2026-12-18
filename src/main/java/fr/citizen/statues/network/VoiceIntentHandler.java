@@ -104,6 +104,8 @@ public final class VoiceIntentHandler {
                 System.currentTimeMillis());
         switch (outcome) {
             case TELEPORTED -> reply(player, Action.TELEPORTED, "En route pour " + destination.name() + ". Bon voyage !");
+            case NO_POWDER -> reply(player, Action.UNAVAILABLE,
+                    fr.citizen.statues.item.TeleportPowder.missingMessage().getString());
             case COOLDOWN -> reply(player, Action.RETRY, "J'ai compris « " + destination.name()
                     + " ». Attends quelques secondes avant de repartir, puis redis-le.");
             default -> reply(player, Action.UNAVAILABLE, "J'ai compris « " + destination.name()
