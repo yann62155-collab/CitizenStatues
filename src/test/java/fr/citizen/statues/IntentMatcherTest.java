@@ -88,4 +88,21 @@ class IntentMatcherTest {
         var r = IntentMatcher.analyze(List.of("je veux aller à la tav"), profile());
         assertTrue(r.suggestions().stream().anyMatch(c -> c.destination().id().equals("taverne")), r.toString());
     }
+
+    @Test void confirmationWhenFairlySure() {
+        var guess = IntentMatcher.analyze(List.of("je veux aller à l'eldorado"), profile()).toConfirm();
+        assertNotNull(guess);
+        assertEquals("eldoria", guess.destination().id());
+        assertNull(IntentMatcher.analyze(List.of("je mange une pomme"), profile()).toConfirm());
+        assertNull(IntentMatcher.analyze(List.of("au marché"), profile()).toConfirm()); // déjà certain
+    }
+
+    @Test void yesAndNo() {
+        assertEquals(IntentMatcher.Answer.YES, IntentMatcher.yesNo(List.of("oui")));
+        assertEquals(IntentMatcher.Answer.YES, IntentMatcher.yesNo(List.of("ouais c'est ça")));
+        assertEquals(IntentMatcher.Answer.YES, IntentMatcher.yesNo(List.of("exactement")));
+        assertEquals(IntentMatcher.Answer.NO, IntentMatcher.yesNo(List.of("non")));
+        assertEquals(IntentMatcher.Answer.NO, IntentMatcher.yesNo(List.of("non pas du tout")));
+        assertEquals(IntentMatcher.Answer.NONE, IntentMatcher.yesNo(List.of("la taverne")));
+    }
 }

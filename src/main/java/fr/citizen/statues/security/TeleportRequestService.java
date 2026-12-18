@@ -37,7 +37,10 @@ public final class TeleportRequestService {
         Destination destination = profile.destinations().get(destinationId);
         if (destination == null || !destination.enabled()) return Result.UNKNOWN_DESTINATION;
         TeleportService.Status status = TeleportService.teleport(player, server, destination);
-        return status == TeleportService.Status.SUCCESS ? Result.TELEPORTED : Result.DENIED;
+        if (status != TeleportService.Status.SUCCESS) return Result.DENIED;
+        // à l'arrivée, le joueur doit s'écarter avant qu'une statue puisse le détecter de nouveau
+        fr.citizen.statues.registry.StatueProximityEvents.markArrival(player);
+        return Result.TELEPORTED;
     }
 
     public static void clear(UUID playerId) { LIMITER.forget(playerId); }

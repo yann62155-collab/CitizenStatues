@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public record VoiceIntentResultPayload(int action, String message) implements CustomPacketPayload {
     /** What the client must do next. */
-    public enum Action { TELEPORTED, RETRY, OPEN_MENU, CANCELLED, UNAVAILABLE }
+    public enum Action { TELEPORTED, RETRY, OPEN_MENU, CANCELLED, UNAVAILABLE, CONFIRM }
 
     public static final Type<VoiceIntentResultPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CitizenStatues.MOD_ID, "voice_intent_result"));
