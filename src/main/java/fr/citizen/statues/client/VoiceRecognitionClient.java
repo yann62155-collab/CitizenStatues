@@ -56,7 +56,7 @@ public final class VoiceRecognitionClient {
     // Voice activity detection (20 ms frames)
     private static final int CALIBRATION_FRAMES = 8;          // 160 ms to learn the background noise
     private static final int START_FRAMES = 3;                // 60 ms of voice to consider speech started
-    private static final int END_SILENCE_FRAMES = 40;         // 800 ms of silence ends the sentence
+    private static final int END_SILENCE_FRAMES = 50;         // 1 s of silence ends the sentence
     private static final int MIN_SPEECH_FRAMES = 12;          // ignore clicks shorter than 240 ms
     private static final long NO_SPEECH_TIMEOUT_MS = 6_000L;  // nobody talked
     private static final long MAX_CAPTURE_MS = 10_000L;       // hard privacy cap
@@ -69,6 +69,7 @@ public final class VoiceRecognitionClient {
 
     private static volatile Model model;
     private static volatile boolean busy;
+    private static volatile boolean awaitingConfirm;
     private static volatile int failures;
     private static volatile PlayerDestinationsPayload fallback;
 
@@ -86,7 +87,7 @@ public final class VoiceRecognitionClient {
             if (player == null) return;
             String colour = switch (action) {
                 case TELEPORTED -> "§a";
-                case CANCELLED, OPEN_MENU -> "§e";
+                case CANCELLED, OPEN_MENU, CONFIRM -> "§e";
                 default -> "§c";
             };
             if (!message.isBlank()) player.displayClientMessage(Component.literal(colour + message), false);
@@ -94,6 +95,12 @@ public final class VoiceRecognitionClient {
                 case TELEPORTED, CANCELLED, UNAVAILABLE -> reset();
                 case OPEN_MENU -> openMenu();
                 case RETRY -> failedAttempt();
+                case CONFIRM -> {
+                    // le guide attend « oui » ou « non » : on réécoute sans compter d'échec
+                    awaitingConfirm = true;
+                    PlayerDestinationsPayload data = fallback;
+                    if (data != null) start(data);
+                }
             }
         });
     }
@@ -157,9 +164,9 @@ public final class VoiceRecognitionClient {
         var startCapture = voiceClient.getMethod("setCommandCapture", Consumer.class);
         var stopCapture = voiceClient.getMethod("clearCommandCapture");
 
-        String grammar = buildGrammar(payload.destinations());
+        Grammar grammar = buildGrammar(payload.destinations());
         try (Recognizer free = new Recognizer(model, SAMPLE_RATE);
-             Recognizer constrained = createConstrained(model, grammar)) {
+             Recognizer constrained = createConstrained(model, grammar.json())) {
             free.setMaxAlternatives(3);
 
             Listener listener = new Listener(free, constrained);
@@ -167,7 +174,9 @@ public final class VoiceRecognitionClient {
             if (!started) {
                 throw new CaptureUnavailableException("Citizen Voix n'est pas connecté ou ton micro n'est pas prêt.");
             }
-            actionBar("§a♪ Je t'écoute… dis le nom de ta destination.");
+            actionBar(awaitingConfirm ? "§a♪ Je t'écoute… réponds « oui » ou « non »."
+                    : "§a♪ Je t'écoute… dis le nom de ta destination.");
+            awaitingConfirm = false;
             try {
                 listener.done.get(MAX_CAPTURE_MS + 1_000L, TimeUnit.MILLISECONDS);
             } catch (TimeoutException ignored) {
@@ -176,12 +185,19 @@ public final class VoiceRecognitionClient {
                 stopCapture.invoke(null);
             }
 
-            List<String> hypotheses = new ArrayList<>();
+            List<String> freeTexts = new ArrayList<>();
+            List<String> constrainedTexts = new ArrayList<>();
             synchronized (listener) {
                 listener.finished = true; // late frames must never reach a closed recogniser
-                collectAlternatives(free.getFinalResult(), hypotheses);
-                if (constrained != null) collectText(constrained.getFinalResult(), hypotheses);
+                collectAlternatives(free.getFinalResult(), freeTexts);
+                if (constrained != null) collectText(constrained.getFinalResult(), constrainedTexts);
             }
+            // ordre : meilleure dictée libre, résultat guidé par les noms des lieux, puis autres alternatives
+            List<String> hypotheses = new ArrayList<>();
+            if (!freeTexts.isEmpty()) hypotheses.add(freeTexts.get(0));
+            hypotheses.addAll(constrainedTexts);
+            if (freeTexts.size() > 1) hypotheses.addAll(freeTexts.subList(1, freeTexts.size()));
+            hypotheses.replaceAll(h -> SoundsLike.restore(h, grammar.expansions()));
             boolean spoke = listener.speechFrames >= MIN_SPEECH_FRAMES;
             List<String> clean = hypotheses.stream()
                     .map(h -> h.replace("[unk]", " ").replaceAll("\\s+", " ").trim())
@@ -215,8 +231,11 @@ public final class VoiceRecognitionClient {
         }
     }
 
+    /** Grammaire Vosk + correspondances « phrase prononçable » -> vrai nom de lieu. */
+    record Grammar(String json, Map<String, String> expansions) {}
+
     /** Builds a Vosk grammar with the statue's destinations, synonyms, ordinals and commands. */
-    static String buildGrammar(List<String> destinations) {
+    static Grammar buildGrammar(List<String> destinations) {
         LinkedHashSet<String> phrases = new LinkedHashSet<>();
         for (String line : destinations) {
             String[] p = line.split("\\|", 6);
@@ -224,20 +243,24 @@ public final class VoiceRecognitionClient {
             addPhrase(phrases, p[1]);
             if (p.length > 5 && !p[5].isBlank()) for (String syn : p[5].split(";")) addPhrase(phrases, syn);
         }
-        if (phrases.isEmpty()) return null;
+        if (phrases.isEmpty()) return new Grammar(null, Map.of());
+        // noms inventés : variantes faites de mots que le modèle connaît
+        Map<String, String> expansions = SoundsLike.expand(List.copyOf(phrases));
+        phrases.addAll(expansions.keySet());
         for (String carrier : List.of("je veux aller", "emmène moi", "amène moi", "téléporte moi", "je vais",
                 "au", "à la", "à l'", "aux", "à", "vers", "le", "la", "les", "du", "de la", "s'il te plaît")) {
             addPhrase(phrases, carrier);
         }
         for (String command : List.of("annuler", "laisse tomber", "menu", "la liste", "le premier", "la première",
                 "le deuxième", "la deuxième", "le troisième", "la troisième", "le dernier", "la dernière",
-                "numéro un", "numéro deux", "numéro trois", "numéro quatre", "numéro cinq")) {
+                "numéro un", "numéro deux", "numéro trois", "numéro quatre", "numéro cinq",
+                "oui", "ouais", "non", "c'est ça", "exactement", "d'accord", "pas du tout")) {
             addPhrase(phrases, command);
         }
         JsonArray array = new JsonArray();
         phrases.forEach(array::add);
         array.add("[unk]");
-        return array.toString();
+        return new Grammar(array.toString(), expansions);
     }
 
     private static void addPhrase(Set<String> phrases, String raw) {
@@ -397,6 +420,7 @@ public final class VoiceRecognitionClient {
                 Files.deleteIfExists(zip);
             }
             model = new Model(modelDir.toAbsolutePath().toString());
+            SoundsLike.load(modelDir.resolve("graph").resolve("words.txt"));
             return model;
         }
     }

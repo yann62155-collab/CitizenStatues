@@ -3,7 +3,6 @@ package fr.citizen.statues.voice;
 import fr.citizen.statues.data.Destination;
 import fr.citizen.statues.data.StatueProfile;
 
-import java.text.Normalizer;
 import java.util.*;
 
 /**
@@ -23,6 +22,8 @@ public final class IntentMatcher {
     public static final double AMBIGUITY_MARGIN = 0.06;
     /** Minimum score for a destination to be proposed as a suggestion after a failure. */
     public static final double SUGGEST = 0.50;
+    /** Score à partir duquel une destination unique est proposée au joueur pour confirmation. */
+    public static final double CONFIRM = 0.58;
 
     public enum Command { NONE, CANCEL, MENU }
 
@@ -34,6 +35,15 @@ public final class IntentMatcher {
         public boolean ambiguous() {
             return destination == null && ranked.size() >= 2 && ranked.get(0).score() >= ACCEPT;
         }
+        /** Une seule destination probable mais pas certaine : on demande « oui / non » au joueur. */
+        public Candidate toConfirm() {
+            if (destination != null || command != Command.NONE || ranked.isEmpty()) return null;
+            Candidate top = ranked.get(0);
+            if (top.score() < CONFIRM || top.score() >= ACCEPT) return null;
+            if (ranked.size() > 1 && top.score() - ranked.get(1).score() < 0.08) return null;
+            return top;
+        }
+
         public List<Candidate> suggestions() {
             return ranked.stream().filter(c -> c.score() >= SUGGEST).limit(3).toList();
         }
@@ -57,6 +67,10 @@ public final class IntentMatcher {
     /** Grammatical words removed from destination names before word-by-word comparison. */
     private static final Set<String> ARTICLES = Set.of(
             "le", "la", "les", "l", "un", "une", "des", "du", "de", "d", "au", "aux", "a", "en", "et", "sur");
+    private static final Set<String> YES_WORDS = Set.of(
+            "oui", "ouais", "ouai", "ouaip", "yes", "exact", "exactement", "voila", "parfait", "absolument",
+            "carrement", "certainement", "affirmatif", "ok", "okay", "daccord", "volontiers", "evidemment");
+    private static final Set<String> NO_WORDS = Set.of("non", "nan", "nope", "negatif", "pas");
     private static final Set<String> MENU_WORDS = Set.of(
             "menu", "liste", "lieux", "destinations", "choix", "options", "montre", "affiche", "aide");
 
@@ -147,6 +161,26 @@ public final class IntentMatcher {
         return new Result(Command.NONE, null, ranked.isEmpty() ? 0 : ranked.get(0).score(), ranked, heard);
     }
 
+    /** Réponse à une question « oui / non » : YES, NO ou NONE si la phrase n'est ni l'un ni l'autre. */
+    public enum Answer { YES, NO, NONE }
+
+    public static Answer yesNo(List<String> hypotheses) {
+        if (hypotheses == null) return Answer.NONE;
+        for (String raw : hypotheses) {
+            String input = normalize(raw);
+            if (input.isBlank()) continue;
+            List<String> t = tokens(input);
+            boolean no = t.stream().anyMatch(NO_WORDS::contains) || input.contains("pas du tout")
+                    || input.contains("pas ca") || input.contains("pas celle") || input.contains("pas celui");
+            boolean yes = t.stream().anyMatch(YES_WORDS::contains) || input.contains("c est ca")
+                    || input.contains("c est bien ca") || input.contains("d accord") || input.contains("bien sur")
+                    || input.contains("vas y") || input.contains("allons y") || input.contains("on y va");
+            if (no && !input.startsWith("oui")) return Answer.NO;
+            if (yes) return Answer.YES;
+        }
+        return Answer.NONE;
+    }
+
     // ------------------------------------------------------------------ scoring
 
     private static Map<String, List<String>> phrasesByDestination(StatueProfile profile, List<Destination> enabled) {
@@ -217,56 +251,11 @@ public final class IntentMatcher {
     }
 
     private static double similarity(String a, String b) {
-        int max = Math.max(a.length(), b.length());
-        if (max == 0) return 1;
-        return 1.0 - (double) levenshtein(a, b) / max;
+        return FrenchPhonetics.similarity(a, b);
     }
 
-    private static int levenshtein(String a, String b) {
-        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
-        for (int j = 0; j <= b.length(); j++) prev[j] = j;
-        for (int i = 1; i <= a.length(); i++) {
-            cur[0] = i;
-            for (int j = 1; j <= b.length(); j++) {
-                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
-                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
-                // transposition ("marhce" / "marche")
-                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
-                    cur[j] = Math.min(cur[j], prev[j - 1]); // approximated Damerau step
-                }
-            }
-            int[] t = prev; prev = cur; cur = t;
-        }
-        return prev[b.length()];
-    }
-
-    /** Simplified French phonetic key: words that sound alike get the same key. */
     static String phonetic(String word) {
-        String w = word.toLowerCase(Locale.ROOT);
-        if (w.isEmpty()) return w;
-        w = w.replaceAll("[^a-z]", "");
-        w = w.replace("eaux", "o").replace("eau", "o").replace("aux", "o").replace("au", "o")
-                .replace("ph", "f").replace("qu", "k").replace("ck", "k").replace("gu", "g")
-                .replace("sch", "x").replace("ch", "x").replace("sh", "x")
-                .replace("ge", "je").replace("gi", "ji").replace("gy", "ji")
-                .replace("ce", "se").replace("ci", "si").replace("cy", "si")
-                .replace("c", "k").replace("w", "v").replace("z", "s").replace("y", "i")
-                .replace("ain", "in").replace("ein", "in").replace("aim", "in").replace("im", "in")
-                .replace("um", "in").replace("un", "in")
-                .replace("ai", "e").replace("ei", "e")
-                .replace("an", "A").replace("am", "A").replace("en", "A").replace("em", "A")
-                .replace("on", "O").replace("om", "O")
-                .replace("ou", "u").replace("oi", "Wa")
-                .replace("h", "");
-        // silent endings
-        w = w.replaceAll("(er|ez|et|es|e|s|t|d|x|p)$", "");
-        if (w.endsWith("e") && w.length() > 1) w = w.substring(0, w.length() - 1);
-        // collapse doubled letters
-        StringBuilder out = new StringBuilder();
-        for (char c : w.toCharArray()) {
-            if (out.length() == 0 || out.charAt(out.length() - 1) != c) out.append(c);
-        }
-        return out.toString();
+        return FrenchPhonetics.key(word);
     }
 
     private static boolean containsWholePhrase(String input, String phrase) {
@@ -305,11 +294,6 @@ public final class IntentMatcher {
     }
 
     public static String normalize(String value) {
-        if (value == null) return "";
-        String decomposed = Normalizer.normalize(value.toLowerCase(Locale.FRENCH), Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}+", "")
-                .replace("œ", "oe").replace("æ", "ae")
-                .replace("[unk]", " ")
-                .replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        return FrenchPhonetics.normalize(value);
     }
 }
