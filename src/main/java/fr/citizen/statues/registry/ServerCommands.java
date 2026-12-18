@@ -199,6 +199,7 @@ public final class ServerCommands {
         switch (result) {
             case TELEPORTED -> player.sendSystemMessage(Component.literal("Vous avez été téléporté.")
                     .withStyle(net.minecraft.ChatFormatting.GREEN));
+            case NO_POWDER -> player.sendSystemMessage(fr.citizen.statues.item.TeleportPowder.missingMessage());
             case COOLDOWN -> player.sendSystemMessage(Component.literal("Patientez un instant avant de recommencer.")
                     .withStyle(net.minecraft.ChatFormatting.YELLOW));
             case UNKNOWN_STATUE, UNKNOWN_DESTINATION, DISABLED_STATUE, DENIED ->
