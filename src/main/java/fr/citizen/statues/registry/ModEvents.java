@@ -11,6 +11,13 @@ public final class ModEvents {
     private ModEvents() {}
 
     @SubscribeEvent
+    public static void addToCreativeTabs(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.INGREDIENTS) {
+            event.accept(ModItems.TELEPORT_POWDER.get());
+        }
+    }
+
+    @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.GUIDE_STATUE.get(), GuideStatueEntity.createAttributes().build());
     }

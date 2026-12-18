@@ -106,6 +106,10 @@ public class GuideStatueEntity extends Mob {
             return InteractionResult.CONSUME;
         }
         fr.citizen.statues.registry.StatueProximityEvents.markEngaged(this, serverPlayer);
+        if (!fr.citizen.statues.item.TeleportPowder.hasEnough(serverPlayer)) {
+            serverPlayer.sendSystemMessage(fr.citizen.statues.item.TeleportPowder.missingMessage());
+            return InteractionResult.CONSUME;
+        }
         var destinations = PlayerDestinationsPayload.encode(profile);
         PacketDistributor.sendToPlayer(serverPlayer,
                 new PlayerDestinationsPayload(profileId, profile.name(), destinations));

@@ -1,0 +1,8 @@
+{
+  "item.citizenstatues.guide_statue": "Statue guide",
+  "item.citizenstatues.poudre_teleportation": "Poudre de téléportation",
+  "entity.citizenstatues.guide_statue": "Statue guide",
+  "tooltip.citizenstatues.poudre_teleportation.vendeur": "Préparée par les potionnistes du royaume",
+  "tooltip.citizenstatues.poudre_teleportation.usage": "Nécessaire pour voyager avec une statue guide",
+  "tooltip.citizenstatues.poudre_teleportation.consommation": "Une pincée est consommée à chaque voyage"
+}
