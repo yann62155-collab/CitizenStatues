@@ -23,7 +23,7 @@ public final class IntentMatcher {
     /** Minimum score for a destination to be proposed as a suggestion after a failure. */
     public static final double SUGGEST = 0.50;
     /** Score à partir duquel une destination unique est proposée au joueur pour confirmation. */
-    public static final double CONFIRM = 0.58;
+    public static final double CONFIRM = 0.62;
 
     public enum Command { NONE, CANCEL, MENU }
 
@@ -40,7 +40,7 @@ public final class IntentMatcher {
             if (destination != null || command != Command.NONE || ranked.isEmpty()) return null;
             Candidate top = ranked.get(0);
             if (top.score() < CONFIRM || top.score() >= ACCEPT) return null;
-            if (ranked.size() > 1 && top.score() - ranked.get(1).score() < 0.08) return null;
+            if (ranked.size() > 1 && top.score() - ranked.get(1).score() < 0.10) return null;
             return top;
         }
 
